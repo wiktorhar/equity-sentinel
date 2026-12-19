@@ -1,0 +1,743 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AI Equity Sentinel — Terminal Rynkowy</title>
+  <meta name="description" content="Autonomiczny Terminal Analityczny, Portfel i Radar Rynkowy (Dark Obsidian UI)" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
+  <style>
+    :root {
+      --bg: #090C10;
+      --surface: #11161F;
+      --surface-2: #161D29;
+      --border: #1F2937;
+      --cyan: #00E5FF;
+      --text: #E6EDF3;
+      --muted: #8B949E;
+      --emerald: #00E676;
+      --amber: #FFB300;
+      --crimson: #FF3D57;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+      display: grid;
+      grid-template-columns: 320px 1fr;
+      min-height: 100vh;
+    }
+    @media (max-width: 980px) {
+      body { grid-template-columns: 1fr; }
+    }
+    .mono { font-family: 'JetBrains Mono', monospace; font-variant-numeric: tabular-nums; }
+    aside {
+      background: #0C1017;
+      border-right: 1px solid var(--border);
+      padding: 20px 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+    main { padding: 22px 28px 48px; max-width: 1400px; width: 100%; }
+    .topbar {
+      display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap;
+      gap: 12px; padding-bottom: 14px; margin-bottom: 16px; border-bottom: 1px solid var(--border);
+    }
+    h1 { font-size: 1.4rem; font-weight: 800; margin: 0; letter-spacing: -0.02em; }
+    .subtitle { font-size: 0.82rem; color: var(--muted); margin-top: 3px; }
+    .tag {
+      font-family: 'JetBrains Mono', monospace; font-size: 0.72rem; font-weight: 600;
+      color: var(--cyan); background: rgba(0,229,255,0.09); border: 1px solid rgba(0,229,255,0.28);
+      border-radius: 6px; padding: 5px 10px;
+    }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px 18px;
+      transition: border-color 0.16s ease;
+    }
+    .card:hover { border-color: rgba(0,229,255,0.32); }
+    .macro-banner {
+      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center;
+      gap: 16px; margin-bottom: 18px;
+      background: linear-gradient(135deg, #11161F 0%, #0E131B 100%);
+    }
+    .macro-metrics { display: flex; gap: 24px; flex-wrap: wrap; }
+    .label-up { font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); font-weight: 600; }
+    .badge {
+      display: inline-flex; align-items: center; gap: 5px;
+      padding: 4px 11px; border-radius: 999px;
+      font-family: 'JetBrains Mono', monospace; font-size: 0.74rem; font-weight: 700;
+    }
+    .b-buy { background: rgba(0,230,118,0.12); color: var(--emerald); border: 1px solid var(--emerald); }
+    .b-hold { background: rgba(255,179,0,0.12); color: var(--amber); border: 1px solid var(--amber); }
+    .b-sell { background: rgba(255,61,87,0.12); color: var(--crimson); border: 1px solid var(--crimson); }
+    .b-muted { background: rgba(139,148,158,0.12); color: var(--muted); border: 1px solid rgba(139,148,158,0.35); }
+    .b-port {
+      background: rgba(0,229,255,0.12); color: var(--cyan); border: 1px solid rgba(0,229,255,0.35);
+      padding: 2px 7px; border-radius: 6px; font-size: 0.67rem; font-family: 'JetBrains Mono', monospace; font-weight: 700;
+    }
+    .tabs {
+      display: flex; gap: 8px; background: var(--surface); padding: 6px;
+      border-radius: 12px; border: 1px solid var(--border); margin-bottom: 18px; flex-wrap: wrap;
+    }
+    .tab-btn {
+      background: transparent; border: 1px solid transparent; color: var(--muted);
+      padding: 9px 16px; border-radius: 8px; font-weight: 600; font-size: 0.88rem; cursor: pointer;
+      font-family: inherit;
+    }
+    .tab-btn.active {
+      background: rgba(0,229,255,0.10); color: var(--cyan); border-color: rgba(0,229,255,0.28);
+    }
+    .tab-panel { display: none; }
+    .tab-panel.active { display: block; }
+    .grid-4 { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; margin-bottom: 16px; }
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 14px; margin-bottom: 16px; }
+    .kpi-val { font-size: 1.42rem; font-weight: 700; margin-top: 6px; }
+    .pos { color: var(--emerald); }
+    .neg { color: var(--crimson); }
+    .warn { color: var(--amber); }
+    .cyan { color: var(--cyan); }
+    input, select {
+      width: 100%; background: #090C10; border: 1px solid #263142; color: var(--text);
+      padding: 8px 10px; border-radius: 8px; font-family: inherit; font-size: 0.86rem; margin-top: 4px;
+    }
+    input:focus, select:focus { outline: none; border-color: var(--cyan); }
+    label { font-size: 0.76rem; color: var(--muted); display: block; margin-top: 8px; }
+    .btn {
+      width: 100%; padding: 9px 12px; border-radius: 8px; border: 1px solid #263142;
+      background: #141B26; color: var(--text); font-weight: 600; font-size: 0.85rem;
+      cursor: pointer; margin-top: 10px; transition: all 0.15s ease; font-family: inherit;
+    }
+    .btn:hover { border-color: var(--cyan); color: var(--cyan); }
+    .btn-primary {
+      background: rgba(0,229,255,0.14); border-color: rgba(0,229,255,0.5); color: var(--cyan);
+    }
+    .btn-primary:hover { background: rgba(0,229,255,0.24); }
+    .btn-sm { width: auto; padding: 4px 10px; margin: 0; font-size: 0.76rem; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.86rem; }
+    th {
+      text-align: left; font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.05em;
+      color: var(--muted); padding: 10px 8px; border-bottom: 1px solid var(--border);
+    }
+    td { padding: 11px 8px; border-bottom: 1px solid #18202C; vertical-align: middle; }
+    a { color: var(--cyan); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    .advice-box {
+      background: rgba(0,229,255,0.05); border: 1px solid rgba(0,229,255,0.28);
+      border-left: 3px solid var(--cyan); border-radius: 10px; padding: 13px 16px; margin-top: 12px;
+    }
+    .ccy-toggle { display: flex; gap: 8px; margin-top: 6px; }
+    .ccy-toggle button { flex: 1; margin: 0; }
+    .ccy-toggle button.active { background: rgba(0,229,255,0.16); border-color: var(--cyan); color: var(--cyan); }
+    hr { border: none; border-top: 1px solid var(--border); margin: 4px 0; }
+  </style>
+</head>
+<body>
+  <aside>
+    <div>
+      <div style="font-weight:800; font-size:1.05rem;">⚙️ Terminal &amp; Portfel</div>
+      <div class="label-up" style="margin-top:10px;">Waluta bazowa portfela</div>
+      <div class="ccy-toggle">
+        <button id="ccy-PLN" class="btn active" onclick="setCurrency('PLN')">PLN</button>
+        <button id="ccy-USD" class="btn" onclick="setCurrency('USD')">USD</button>
+      </div>
+    </div>
+
+    <hr />
+
+    <div>
+      <div style="font-weight:700; font-size:0.9rem;">🔑 Klucz Gemini API (Analiza na żywo)</div>
+      <div style="font-size:0.75rem; color:var(--muted); margin-top:3px;">
+        Zapisywany wyłącznie lokalnie w Twojej przeglądarce (localStorage).
+      </div>
+      <input type="password" id="apiKeyInput" placeholder="Wklej klucz Gemini API..." />
+      <button class="btn btn-primary" onclick="saveApiKey()">💾 Zapisz klucz w przeglądarce</button>
+      <div id="apiStatus" style="font-size:0.75rem; margin-top:6px;"></div>
+    </div>
+
+    <hr />
+
+    <div>
+      <div style="font-weight:700; font-size:0.9rem;">💼 Dodaj / edytuj pozycję w portfelu</div>
+      <label>Ticker
+        <select id="posTickerSelect"></select>
+      </label>
+      <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+        <label>Liczba akcji
+          <input type="number" id="posShares" step="0.01" min="0.0001" value="5" />
+        </label>
+        <label>Śr. cena zakupu
+          <input type="number" id="posAvgPrice" step="0.01" min="0.01" value="120" />
+        </label>
+      </div>
+      <label>Opcjonalny Stop Loss (0 = brak)
+        <input type="number" id="posStopLoss" step="0.01" min="0" value="0" />
+      </label>
+      <label>Notatka
+        <input type="text" id="posNotes" placeholder="np. Konto IKE, Swing" />
+      </label>
+      <button class="btn btn-primary" onclick="savePosition()">💾 Zapisz pozycję</button>
+    </div>
+
+    <hr />
+
+    <div>
+      <div style="font-weight:700; font-size:0.9rem;">📋 Monitorowane spółki</div>
+      <div id="sidebarWatchlist" style="margin-top:8px; display:flex; flex-direction:column; gap:6px;"></div>
+    </div>
+  </aside>
+
+  <main>
+    <div class="topbar">
+      <div>
+        <h1>AI EQUITY SENTINEL</h1>
+        <div class="subtitle">Autonomiczny Terminal Analityczny • Portfel &amp; Gemini AI</div>
+      </div>
+      <div class="tag" id="snapshotTime">OBSIDIAN TERMINAL // LIVE</div>
+    </div>
+
+    <div class="card macro-banner" id="macroBanner">Ładowanie danych makroekonomicznych...</div>
+
+    <div class="tabs">
+      <button class="tab-btn active" onclick="switchTab('portfolio', this)">💼 Mój Portfel &amp; Pozycje</button>
+      <button class="tab-btn" onclick="switchTab('radar', this)">📡 Radar Rynkowy (Watchlist)</button>
+      <button class="tab-btn" onclick="switchTab('deepdive', this)">🔬 Analiza Szczegółowa Spółki (Deep-Dive)</button>
+    </div>
+
+    <!-- TAB 1: PORTFOLIO -->
+    <section id="tab-portfolio" class="tab-panel active">
+      <div id="portfolioContent"></div>
+    </section>
+
+    <!-- TAB 2: RADAR -->
+    <section id="tab-radar" class="tab-panel">
+      <div class="card">
+        <div class="label-up" style="margin-bottom:10px;">Wszystkie monitorowane spółki</div>
+        <div style="overflow-x:auto;">
+          <table id="radarTable"></table>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: DEEP DIVE -->
+    <section id="tab-deepdive" class="tab-panel">
+      <div style="display:flex; gap:12px; align-items:flex-end; flex-wrap:wrap; margin-bottom:14px;">
+        <div style="flex:1; min-width:220px;">
+          <label style="margin-top:0;">Wybierz spółkę do analizy Deep-Dive
+            <select id="ddSelect" onchange="renderDeepDive()"></select>
+          </label>
+        </div>
+        <button class="btn btn-primary" style="width:auto; margin:0; padding:10px 18px;" id="runAiBtn" onclick="runLiveGeminiAnalysis()">
+          🤖 Odśwież analizę tej spółki (Gemini AI)
+        </button>
+      </div>
+
+      <div class="card" style="padding:10px; margin-bottom:14px;">
+        <div id="candleChart" style="height:500px; width:100%;"></div>
+      </div>
+
+      <div id="aiVerdictContainer"></div>
+      <div id="metricsGrid" class="grid-4" style="margin-top:14px;"></div>
+      <div class="card" style="margin-top:14px;">
+        <div class="label-up" style="margin-bottom:10px;">Wszystkie przeanalizowane artykuły źródłowe (Fact-Check)</div>
+        <ul id="articlesList" style="margin:0; padding-left:18px; line-height:1.65; font-size:0.88rem;"></ul>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    let SNAPSHOT = null;
+    let BASE_CCY = localStorage.getItem('sentinel_base_ccy') || 'PLN';
+    let POSITIONS = JSON.parse(localStorage.getItem('sentinel_positions') || '[]');
+    let LOCAL_ANALYSES = JSON.parse(localStorage.getItem('sentinel_ai_analyses') || '{}');
+
+    function esc(s) {
+      const d = document.createElement('div');
+      d.textContent = s == null ? '' : String(s);
+      return d.innerHTML;
+    }
+
+    function badgeHtml(action, headwind) {
+      if (!action) return '<span class="badge b-muted">BRAK ANALIZY</span>';
+      const a = String(action).toUpperCase();
+      let cls = 'b-muted';
+      if (a === 'STRONG BUY' || a === 'ACCUMULATE') cls = 'b-buy';
+      else if (a === 'HOLD') cls = 'b-hold';
+      else if (a === 'REDUCE' || a === 'EXIT') cls = 'b-sell';
+      return `<span class="badge ${cls}">${headwind ? '⚠ ' : ''}${esc(a)}</span>`;
+    }
+
+    function getFx(fromCcy, toCcy) {
+      if (!SNAPSHOT || fromCcy === toCcy) return 1.0;
+      const fx = SNAPSHOT.fx_rates || {};
+      if (fromCcy === 'USD' && toCcy === 'PLN') return fx.USD_PLN || 4.0;
+      if (fromCcy === 'PLN' && toCcy === 'USD') return fx.PLN_USD || 0.25;
+      if (fromCcy === 'EUR' && toCcy === 'PLN') return fx.EUR_PLN || 4.3;
+      if (fromCcy === 'EUR' && toCcy === 'USD') return fx.EUR_USD || 1.08;
+      return 1.0;
+    }
+
+    function getAnalysis(ticker) {
+      if (LOCAL_ANALYSES[ticker]) return LOCAL_ANALYSES[ticker];
+      const st = SNAPSHOT && SNAPSHOT.stocks[ticker];
+      return st ? st.analysis : null;
+    }
+
+    function updateApiStatus() {
+      const k = localStorage.getItem('sentinel_gemini_key') || '';
+      const el = document.getElementById('apiStatus');
+      if (k) {
+        el.innerHTML = '<span class="pos">✅ Klucz zapisany w przeglądarce</span>';
+      } else {
+        el.innerHTML = '<span class="warn">⚠️ Wklej klucz, aby odświeżać analizy AI na żywo</span>';
+      }
+    }
+
+    function saveApiKey() {
+      const val = document.getElementById('apiKeyInput').value.trim();
+      if (!val) {
+        localStorage.removeItem('sentinel_gemini_key');
+      } else {
+        localStorage.setItem('sentinel_gemini_key', val);
+      }
+      document.getElementById('apiKeyInput').value = '';
+      updateApiStatus();
+    }
+
+    function setCurrency(ccy) {
+      BASE_CCY = ccy;
+      localStorage.setItem('sentinel_base_ccy', ccy);
+      document.getElementById('ccy-PLN').classList.toggle('active', ccy === 'PLN');
+      document.getElementById('ccy-USD').classList.toggle('active', ccy === 'USD');
+      renderPortfolio();
+    }
+
+    function switchTab(name, btn) {
+      document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+      document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+      document.getElementById('tab-' + name).classList.add('active');
+      if (btn) btn.classList.add('active');
+      if (name === 'deepdive') renderDeepDive();
+      if (name === 'portfolio') renderPortfolio();
+    }
+
+    function renderMacro() {
+      const m = SNAPSHOT.macro;
+      if (!m) return;
+      let cls = 'b-hold', desc = 'Podwyższona ostrożność';
+      if (m.regime === 'RISK-ON') { cls = 'b-buy'; desc = 'Hossa / Sprzyjające otoczenie'; }
+      if (m.regime === 'RISK-OFF') { cls = 'b-sell'; desc = '⚠ Słabe czasy / Podwyższone ryzyko'; }
+      const spTone = m.sp500_change_1d_pct >= 0 ? 'pos' : 'neg';
+      const vixTone = m.vix_close > 25 ? 'neg' : (m.vix_close >= 20 ? 'warn' : 'pos');
+      document.getElementById('macroBanner').innerHTML = `
+        <div style="display:flex; align-items:center; gap:14px; flex-wrap:wrap;">
+          <span class="badge ${cls}">MAKRO: ${esc(m.regime)}</span>
+          <div>
+            <div style="font-weight:700; font-size:0.92rem;">${esc(desc)}</div>
+            <div style="font-size:0.78rem; color:var(--muted);">${esc(m.summary)}</div>
+          </div>
+        </div>
+        <div class="macro-metrics">
+          <div>
+            <div class="label-up">S&amp;P 500</div>
+            <div class="mono" style="font-weight:700;">${m.sp500_close.toLocaleString('en-US', {minimumFractionDigits:2})} <span class="${spTone}">(${m.sp500_change_1d_pct >= 0 ? '+' : ''}${m.sp500_change_1d_pct.toFixed(2)}%)</span></div>
+            <div class="mono" style="font-size:0.73rem; color:var(--muted);">SMA200: ${m.sp500_vs_sma200_pct.toFixed(1)}% | EMA50: ${m.sp500_vs_ema50_pct.toFixed(1)}%</div>
+          </div>
+          <div>
+            <div class="label-up">VIX (Strach)</div>
+            <div class="mono ${vixTone}" style="font-weight:700;">${m.vix_close.toFixed(2)} (${m.vix_change_1d_pct >= 0 ? '+' : ''}${m.vix_change_1d_pct.toFixed(2)}%)</div>
+            <div class="mono" style="font-size:0.73rem; color:var(--muted);">Próg alarmowy: 25.0</div>
+          </div>
+          <div>
+            <div class="label-up">US 10Y Yield</div>
+            <div class="mono" style="font-weight:700;">${m.us10y_yield.toFixed(3)}%</div>
+            <div class="mono" style="font-size:0.73rem; color:var(--muted);">Stan na: ${esc(m.as_of)}</div>
+          </div>
+        </div>`;
+    }
+
+    function savePosition() {
+      const ticker = document.getElementById('posTickerSelect').value;
+      const shares = parseFloat(document.getElementById('posShares').value);
+      const avg = parseFloat(document.getElementById('posAvgPrice').value);
+      const sl = parseFloat(document.getElementById('posStopLoss').value) || null;
+      const notes = document.getElementById('posNotes').value.trim();
+      if (!ticker || !(shares > 0) || !(avg > 0)) return;
+      const idx = POSITIONS.findIndex(p => p.ticker === ticker);
+      const item = { ticker, shares, avg_entry_price: avg, stop_loss: sl && sl > 0 ? sl : null, notes };
+      if (idx >= 0) POSITIONS[idx] = item;
+      else POSITIONS.push(item);
+      localStorage.setItem('sentinel_positions', JSON.stringify(POSITIONS));
+      renderPortfolio();
+      renderRadar();
+      renderDeepDive();
+    }
+
+    function removePosition(ticker) {
+      POSITIONS = POSITIONS.filter(p => p.ticker !== ticker);
+      localStorage.setItem('sentinel_positions', JSON.stringify(POSITIONS));
+      renderPortfolio();
+      renderRadar();
+      renderDeepDive();
+    }
+
+    function renderPortfolio() {
+      const box = document.getElementById('portfolioContent');
+      if (!POSITIONS.length) {
+        box.innerHTML = `
+          <div class="card" style="text-align:center; padding:34px 20px;">
+            <div style="font-size:1.08rem; font-weight:700; margin-bottom:6px;">Brak otwartych pozycji w portfelu</div>
+            <div style="font-size:0.88rem; color:var(--muted);">
+              Użyj formularza <b>„Dodaj / edytuj pozycję w portfelu”</b> w lewym panelu bocznym, aby śledzić wartość portfela, alokację oraz wynik P&amp;L w PLN lub USD.
+            </div>
+          </div>`;
+        return;
+      }
+
+      let totalVal = 0, totalCost = 0;
+      const rows = POSITIONS.map(p => {
+        const st = SNAPSHOT.stocks[p.ticker];
+        const ccy = st ? st.fundamentals.currency : (p.ticker.endsWith('.WA') ? 'PLN' : 'USD');
+        const price = st ? st.price : p.avg_entry_price;
+        const fx = getFx(ccy, BASE_CCY);
+        const val = p.shares * price * fx;
+        const cost = p.shares * p.avg_entry_price * fx;
+        const pnl = val - cost;
+        const pnlPct = ((price / p.avg_entry_price) - 1) * 100;
+        totalVal += val;
+        totalCost += cost;
+        return { ...p, ccy, price, val, cost, pnl, pnlPct };
+      });
+      rows.forEach(r => { r.alloc = totalVal > 0 ? (r.val / totalVal) * 100 : 0; });
+      rows.sort((a, b) => b.val - a.val);
+      const totalPnl = totalVal - totalCost;
+      const totalPnlPct = totalCost > 0 ? ((totalVal / totalCost) - 1) * 100 : 0;
+      const top = rows[0];
+
+      box.innerHTML = `
+        <div class="grid-4">
+          <div class="card"><div class="label-up">Łączna wartość portfela</div><div class="mono kpi-val">${totalVal.toFixed(2)} ${BASE_CCY}</div><div class="mono cyan" style="font-size:0.8rem; margin-top:4px;">Pozycje: ${rows.length}</div></div>
+          <div class="card"><div class="label-up">Zainwestowany kapitał</div><div class="mono kpi-val">${totalCost.toFixed(2)} ${BASE_CCY}</div><div style="font-size:0.78rem; color:var(--muted); margin-top:4px;">Przeliczenie FX live</div></div>
+          <div class="card"><div class="label-up">Całkowity P&amp;L</div><div class="mono kpi-val ${totalPnl >= 0 ? 'pos' : 'neg'}">${totalPnl >= 0 ? '+' : ''}${totalPnl.toFixed(2)} ${BASE_CCY}</div><div class="mono ${totalPnlPct >= 0 ? 'pos' : 'neg'}" style="font-size:0.82rem; margin-top:4px;">${totalPnlPct >= 0 ? '+' : ''}${totalPnlPct.toFixed(2)}%</div></div>
+          <div class="card"><div class="label-up">Największa pozycja</div><div class="mono kpi-val">${esc(top.ticker)} (${top.alloc.toFixed(1)}%)</div><div style="font-size:0.78rem; color:var(--muted); margin-top:4px;">Koncentracja kapitału</div></div>
+        </div>
+        <div class="grid-2">
+          <div class="card"><div id="donutChart" style="height:300px;"></div></div>
+          <div class="card"><div id="pnlBarChart" style="height:300px;"></div></div>
+        </div>
+        <div class="card" style="overflow-x:auto;">
+          <table>
+            <thead>
+              <tr><th>Ticker</th><th>Akcje</th><th>Śr. zakup</th><th>Cena akt.</th><th>Wartość (${BASE_CCY})</th><th>P&amp;L</th><th>Waga</th><th>Stop Loss</th><th>Decyzja AI</th><th>Akcja</th></tr>
+            </thead>
+            <tbody>
+              ${rows.map(r => {
+                const an = getAnalysis(r.ticker);
+                const slBreached = r.stop_loss && r.price <= r.stop_loss;
+                const slTxt = r.stop_loss ? `<span class="mono ${slBreached ? 'neg' : 'warn'}">${slBreached ? '⚠ ' : ''}${r.stop_loss.toFixed(2)}</span>` : '<span style="color:var(--muted);">Brak</span>';
+                return `<tr>
+                  <td><div class="mono" style="font-weight:700;">${esc(r.ticker)}</div><div style="font-size:0.72rem; color:var(--muted);">${esc(r.notes)}</div></td>
+                  <td class="mono">${r.shares}</td>
+                  <td class="mono">${r.avg_entry_price.toFixed(2)} ${r.ccy}</td>
+                  <td class="mono">${r.price.toFixed(2)} ${r.ccy}</td>
+                  <td class="mono" style="font-weight:600;">${r.val.toFixed(2)} ${BASE_CCY}</td>
+                  <td class="mono ${r.pnl >= 0 ? 'pos' : 'neg'}" style="font-weight:700;">${r.pnl >= 0 ? '+' : ''}${r.pnl.toFixed(2)} (${r.pnlPct >= 0 ? '+' : ''}${r.pnlPct.toFixed(2)}%)</td>
+                  <td class="mono">${r.alloc.toFixed(1)}%</td>
+                  <td>${slTxt}</td>
+                  <td>${badgeHtml(an && an.action, an && an.market_headwind_alert)}</td>
+                  <td><button class="btn btn-sm" onclick="removePosition('${esc(r.ticker)}')">Zamknij</button></td>
+                </tr>`;
+              }).join('')}
+            </tbody>
+          </table>
+        </div>`;
+
+      Plotly.newPlot('donutChart', [{
+        type: 'pie', hole: 0.58,
+        labels: rows.map(r => r.ticker),
+        values: rows.map(r => Number(r.val.toFixed(2))),
+        marker: { colors: ['#00E5FF', '#00E676', '#38BDF8', '#FFB300', '#FF7043'] },
+        textinfo: 'label+percent'
+      }], {
+        title: { text: 'Struktura portfela', font: { color: '#E6EDF3', size: 14 } },
+        paper_bgcolor: '#11161F', plot_bgcolor: '#11161F', font: { color: '#E6EDF3' },
+        margin: { t: 40, b: 10, l: 10, r: 10 }
+      }, { displayModeBar: false, responsive: true });
+
+      Plotly.newPlot('pnlBarChart', [{
+        type: 'bar',
+        x: rows.map(r => r.ticker),
+        y: rows.map(r => Number(r.pnlPct.toFixed(2))),
+        marker: { color: rows.map(r => r.pnlPct >= 0 ? '#00E676' : '#FF3D57') }
+      }], {
+        title: { text: 'Stopa zwrotu P&L (%)', font: { color: '#E6EDF3', size: 14 } },
+        paper_bgcolor: '#11161F', plot_bgcolor: '#11161F', font: { color: '#E6EDF3' },
+        margin: { t: 40, b: 30, l: 40, r: 15 },
+        xaxis: { gridcolor: '#1F2937' }, yaxis: { gridcolor: '#1F2937', ticksuffix: '%' }
+      }, { displayModeBar: false, responsive: true });
+    }
+
+    function renderRadar() {
+      const held = new Set(POSITIONS.map(p => p.ticker));
+      const tbl = document.getElementById('radarTable');
+      tbl.innerHTML = `
+        <thead>
+          <tr><th>Spółka</th><th>Cena</th><th>1D %</th><th>1M %</th><th>Score AI</th><th>Decyzja AI</th><th>Analiza</th><th>Widok</th></tr>
+        </thead>
+        <tbody>
+          ${SNAPSHOT.tickers.map(sym => {
+            const st = SNAPSHOT.stocks[sym];
+            const t = st.technicals;
+            const an = getAnalysis(sym);
+            const scoreHtml = an ? `<span class="mono ${an.score > 0 ? 'pos' : (an.score < 0 ? 'neg' : 'warn')}" style="font-weight:700;">${an.score > 0 ? '+' : ''}${an.score}/10</span>` : '—';
+            return `<tr>
+              <td>
+                <div class="mono" style="font-weight:700;">${esc(sym)} ${held.has(sym) ? '<span class="b-port">W PORTFELU</span>' : ''}</div>
+                <div style="font-size:0.76rem; color:var(--muted);">${esc(st.fundamentals.name)} • ${esc(st.fundamentals.sector)}</div>
+              </td>
+              <td class="mono">${st.price.toFixed(2)} ${esc(st.fundamentals.currency)}</td>
+              <td class="mono ${t.change_1d_pct >= 0 ? 'pos' : 'neg'}">${t.change_1d_pct >= 0 ? '+' : ''}${t.change_1d_pct.toFixed(2)}%</td>
+              <td class="mono ${t.change_1m_pct >= 0 ? 'pos' : 'neg'}">${t.change_1m_pct >= 0 ? '+' : ''}${t.change_1m_pct.toFixed(2)}%</td>
+              <td>${scoreHtml}</td>
+              <td>${badgeHtml(an && an.action, an && an.market_headwind_alert)}</td>
+              <td class="mono" style="font-size:0.76rem; color:var(--muted);">${an ? esc(an.timestamp) : 'Brak'}</td>
+              <td><button class="btn btn-sm" onclick="openDeepDiveFor('${esc(sym)}')">Deep-Dive</button></td>
+            </tr>`;
+          }).join('')}
+        </tbody>`;
+    }
+
+    function openDeepDiveFor(sym) {
+      document.getElementById('ddSelect').value = sym;
+      const btns = document.querySelectorAll('.tab-btn');
+      switchTab('deepdive', btns[2]);
+    }
+
+    function fmtPct(v, mult = 1) {
+      if (v == null) return '—';
+      const n = Number(v) * mult;
+      return `${n > 0 ? '+' : ''}${n.toFixed(2)}%`;
+    }
+
+    function fmtBig(v, ccy) {
+      if (v == null) return '—';
+      const a = Math.abs(v), s = v < 0 ? '-' : '';
+      if (a >= 1e12) return `${s}${(a/1e12).toFixed(2)}T ${ccy}`;
+      if (a >= 1e9) return `${s}${(a/1e9).toFixed(2)}B ${ccy}`;
+      if (a >= 1e6) return `${s}${(a/1e6).toFixed(2)}M ${ccy}`;
+      return `${v.toFixed(0)} ${ccy}`;
+    }
+
+    function renderDeepDive() {
+      const sym = document.getElementById('ddSelect').value || SNAPSHOT.tickers[0];
+      const st = SNAPSHOT.stocks[sym];
+      if (!st) return;
+      const ccy = st.fundamentals.currency;
+      const d = st.ohlcv;
+      const an = getAnalysis(sym);
+      const pos = POSITIONS.find(p => p.ticker === sym);
+
+      const traces = [
+        {
+          type: 'candlestick',
+          x: d.map(r => r.d), open: d.map(r => r.o), high: d.map(r => r.h), low: d.map(r => r.l), close: d.map(r => r.c),
+          name: 'Cena OHLC',
+          increasing: { line: { color: '#00E676' } },
+          decreasing: { line: { color: '#FF3D57' } },
+          yaxis: 'y'
+        },
+        { type: 'scatter', mode: 'lines', x: d.map(r => r.d), y: d.map(r => r.e50), name: 'EMA 50', line: { color: '#00E5FF', width: 1.6 }, yaxis: 'y' },
+        { type: 'scatter', mode: 'lines', x: d.map(r => r.d), y: d.map(r => r.e200), name: 'EMA 200', line: { color: '#FF9100', width: 1.8 }, yaxis: 'y' },
+        {
+          type: 'bar', x: d.map(r => r.d), y: d.map(r => r.v), name: 'Wolumen',
+          marker: { color: d.map(r => r.c >= r.o ? 'rgba(0,230,118,0.45)' : 'rgba(255,61,87,0.45)') },
+          yaxis: 'y2'
+        }
+      ];
+
+      const shapes = [];
+      if (an && an.support_level) {
+        shapes.push({ type: 'line', xref: 'paper', x0: 0, x1: 1, yref: 'y', y0: an.support_level, y1: an.support_level, line: { color: '#00E676', width: 1.3, dash: 'dash' } });
+      }
+      if (an && an.resistance_level) {
+        shapes.push({ type: 'line', xref: 'paper', x0: 0, x1: 1, yref: 'y', y0: an.resistance_level, y1: an.resistance_level, line: { color: '#FF3D57', width: 1.3, dash: 'dash' } });
+      }
+      if (pos) {
+        shapes.push({ type: 'line', xref: 'paper', x0: 0, x1: 1, yref: 'y', y0: pos.avg_entry_price, y1: pos.avg_entry_price, line: { color: '#38BDF8', width: 1.6, dash: 'dash' } });
+      }
+
+      Plotly.newPlot('candleChart', traces, {
+        title: { text: `${sym} — ${st.fundamentals.name} (${st.price.toFixed(2)} ${ccy} • ${st.technicals.change_1d_pct >= 0 ? '+' : ''}${st.technicals.change_1d_pct.toFixed(2)}% 1D)`, font: { color: '#E6EDF3', size: 15 } },
+        paper_bgcolor: '#090C10', plot_bgcolor: '#090C10', font: { color: '#E6EDF3' },
+        xaxis: { rangeslider: { visible: false }, gridcolor: '#161D29' },
+        yaxis: { domain: [0.28, 1], gridcolor: '#161D29' },
+        yaxis2: { domain: [0, 0.22], gridcolor: '#161D29' },
+        shapes,
+        legend: { orientation: 'h', y: 1.06, x: 1, xanchor: 'right' },
+        margin: { t: 48, b: 28, l: 48, r: 20 }
+      }, { responsive: true });
+
+      const vBox = document.getElementById('aiVerdictContainer');
+      if (an) {
+        const scTone = an.score > 0 ? 'pos' : (an.score < 0 ? 'neg' : 'warn');
+        vBox.innerHTML = `
+          <div class="card" style="margin-bottom:14px;">
+            <div style="display:flex; justify-content:space-between; flex-wrap:wrap; gap:10px;">
+              <div>
+                <div class="label-up">Werdykt AI • ${esc(sym)}</div>
+                <div style="display:flex; align-items:center; gap:12px; margin-top:6px;">
+                  ${badgeHtml(an.action, an.market_headwind_alert)}
+                  <span class="mono ${scTone}" style="font-size:1.2rem; font-weight:700;">Score: ${an.score > 0 ? '+' : ''}${an.score}/10</span>
+                </div>
+              </div>
+              <div class="mono" style="font-size:0.78rem; color:var(--muted); text-align:right;">
+                Analiza: ${esc(an.timestamp)}<br/>Makro: ${esc(an.macro_regime || SNAPSHOT.macro.regime)}
+              </div>
+            </div>
+            <p style="line-height:1.6; margin:14px 0 0;">${esc(an.summary)}</p>
+            <div class="advice-box">
+              <div class="label-up cyan" style="margin-bottom:4px;">Zarządzanie Twoją pozycją</div>
+              <div style="font-size:0.9rem; line-height:1.55;">${esc(an.position_advice)}</div>
+            </div>
+            ${(an.news_highlights && an.news_highlights.length) ? `
+              <div style="margin-top:14px;">
+                <div class="label-up" style="margin-bottom:6px;">Najważniejsze wnioski z artykułów</div>
+                <ul style="margin:0; padding-left:18px; line-height:1.6; font-size:0.88rem;">
+                  ${an.news_highlights.map(h => `<li>${esc(h.fact_summary)} — <a href="${esc(h.url)}" target="_blank" rel="noopener">[Źródło: ${esc(h.source_name)} ↗]</a></li>`).join('')}
+                </ul>
+              </div>` : ''}
+          </div>
+          <div class="grid-2">
+            <div class="card" style="border-color:rgba(0,230,118,0.28);">
+              <div class="label-up pos">Argumenty ZA (Bull Case)</div>
+              <ul style="margin:8px 0 0; padding-left:18px; line-height:1.55; font-size:0.88rem;">
+                ${(an.bull_case || []).map(x => `<li>${esc(x)}</li>`).join('')}
+              </ul>
+            </div>
+            <div class="card" style="border-color:rgba(255,61,87,0.28);">
+              <div class="label-up neg">Ryzyka i sygnały ostrzegawcze (Bear Case)</div>
+              <ul style="margin:8px 0 0; padding-left:18px; line-height:1.55; font-size:0.88rem;">
+                ${(an.bear_case || []).map(x => `<li>${esc(x)}</li>`).join('')}
+              </ul>
+            </div>
+          </div>`;
+      } else {
+        vBox.innerHTML = `<div class="card"><span class="warn">Spółka ${esc(sym)} nie ma jeszcze analizy AI.</span> Wklej swój klucz Gemini API w panelu po lewej i kliknij <b>„🤖 Odśwież analizę tej spółki”</b>.</div>`;
+      }
+
+      const t = st.technicals, f = st.fundamentals;
+      const tiles = [
+        ['RSI 14', t.RSI_14.toFixed(2), t.RSI_14 > 70 ? 'Wykupienie' : (t.RSI_14 < 30 ? 'Wyprzedanie' : 'Neutralnie')],
+        ['Forward P/E', f.forwardPE ? f.forwardPE.toFixed(2) : '—', `Trailing: ${f.trailingPE ? f.trailingPE.toFixed(2) : '—'}`],
+        ['Wzrost przychodów YoY', fmtPct(f.revenueGrowth, 100), `Zyski: ${fmtPct(f.earningsGrowth, 100)}`],
+        ['Marża operacyjna', fmtPct(f.operatingMargins, 100), `Netto: ${fmtPct(f.profitMargins, 100)}`],
+        ['Dług / Kapitał', f.debtToEquity ? f.debtToEquity.toFixed(2) : '—', `P/B: ${f.priceToBook ? f.priceToBook.toFixed(2) : '—'}`],
+        ['Drawdown od 52W High', fmtPct(t.drawdown_52w), `52W High: ${t.high_52w.toFixed(2)} ${ccy}`],
+        ['ATR 14', `${t.ATR_14.toFixed(2)} ${ccy}`, `Zmienność: ${t.ATR_14_pct.toFixed(2)}%`],
+        ['Free Cash Flow', fmtBig(f.freeCashflow, ccy), `Dystrybucja 5d: ${t.distribution_detected ? 'TAK' : 'BRAK'}`]
+      ];
+      document.getElementById('metricsGrid').innerHTML = tiles.map(([lbl, val, hint]) => `
+        <div class="card">
+          <div class="label-up">${esc(lbl)}</div>
+          <div class="mono" style="font-size:1.18rem; font-weight:700; margin-top:6px;">${esc(val)}</div>
+          <div class="mono" style="font-size:0.72rem; color:var(--muted); margin-top:4px;">${esc(hint)}</div>
+        </div>`).join('');
+
+      document.getElementById('articlesList').innerHTML = (st.articles || []).map(a =>
+        `<li><b>[${a.category === 'macro' ? 'Makro' : 'Spółka'}]</b> <a href="${esc(a.url)}" target="_blank" rel="noopener">${esc(a.title)}</a> — <i>${esc(a.source)}</i> (${esc(a.published)})</li>`
+      ).join('');
+    }
+
+    async function runLiveGeminiAnalysis() {
+      const apiKey = localStorage.getItem('sentinel_gemini_key') || '';
+      if (!apiKey) {
+        alert('Najpierw wklej swój klucz Gemini API w sekcji „🔑 Klucz Gemini API” w lewym panelu.');
+        return;
+      }
+      const sym = document.getElementById('ddSelect').value;
+      const st = SNAPSHOT.stocks[sym];
+      const pos = POSITIONS.find(p => p.ticker === sym) || null;
+      const btn = document.getElementById('runAiBtn');
+      btn.disabled = true;
+      btn.textContent = '⏳ Gemini analizuje spółkę...';
+
+      const prompt = `Jesteś analitykiem instytucjonalnym Buy-Side. Przeanalizuj dane po polsku i zwróć WYŁĄCZNIE poprawny JSON o polach:
+action ("STRONG BUY"|"ACCUMULATE"|"HOLD"|"REDUCE"|"EXIT"), score (int -10..10), market_headwind_alert (bool), executive_summary (string PL), position_management_advice (string PL), news_highlights (lista 3 obiektów {fact_summary, source_name, url} z dokładnymi URL z articles), bull_case (lista 3 stringów PL), bear_case (lista 3 stringów PL), suggested_support (float), suggested_resistance (float).
+Dane: ${JSON.stringify({ ticker: sym, price: st.price, macro: SNAPSHOT.macro, technicals: st.technicals, fundamentals: st.fundamentals, open_position: pos, articles: st.articles.slice(0, 10) })}`;
+
+      try {
+        const resp = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${encodeURIComponent(apiKey)}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            contents: [{ parts: [{ text: prompt }] }],
+            generationConfig: { responseMimeType: 'application/json', temperature: 0.2 }
+          })
+        });
+        const data = await resp.json();
+        if (!resp.ok) throw new Error((data.error && data.error.message) || 'Błąd wywołania Gemini API');
+        const rawText = data.candidates[0].content.parts[0].text;
+        const parsed = JSON.parse(rawText);
+        const validUrls = new Set((st.articles || []).map(a => a.url));
+        LOCAL_ANALYSES[sym] = {
+          timestamp: new Date().toISOString().slice(0, 16).replace('T', ' '),
+          action: parsed.action,
+          score: parsed.score,
+          macro_regime: SNAPSHOT.macro.regime,
+          market_headwind_alert: Boolean(parsed.market_headwind_alert),
+          summary: parsed.executive_summary,
+          position_advice: parsed.position_management_advice,
+          news_highlights: (parsed.news_highlights || []).filter(h => validUrls.has(h.url)),
+          bull_case: parsed.bull_case || [],
+          bear_case: parsed.bear_case || [],
+          support_level: parsed.suggested_support,
+          resistance_level: parsed.suggested_resistance
+        };
+        localStorage.setItem('sentinel_ai_analyses', JSON.stringify(LOCAL_ANALYSES));
+        renderRadar();
+        renderPortfolio();
+        renderDeepDive();
+      } catch (err) {
+        alert('Błąd analizy Gemini: ' + err.message);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = '🤖 Odśwież analizę tej spółki (Gemini AI)';
+      }
+    }
+
+    async function init() {
+      updateApiStatus();
+      setCurrency(BASE_CCY);
+      const res = await fetch('./data/market_snapshot.json?t=' + Date.now());
+      SNAPSHOT = await res.json();
+      document.getElementById('snapshotTime').textContent = 'AKTUALIZACJA: ' + SNAPSHOT.generated_at;
+
+      const opts = SNAPSHOT.tickers.map(t => `<option value="${esc(t)}">${esc(t)} — ${esc(SNAPSHOT.stocks[t].fundamentals.name)}</option>`).join('');
+      document.getElementById('posTickerSelect').innerHTML = opts;
+      document.getElementById('ddSelect').innerHTML = opts;
+
+      document.getElementById('sidebarWatchlist').innerHTML = SNAPSHOT.tickers.map(t =>
+        `<div style="display:flex; justify-content:space-between; align-items:center; font-size:0.82rem;">
+          <span><b class="mono">${esc(t)}</b> <span style="color:var(--muted);">${esc(SNAPSHOT.stocks[t].fundamentals.name.slice(0, 18))}</span></span>
+          <span class="mono">${SNAPSHOT.stocks[t].price.toFixed(2)} ${esc(SNAPSHOT.stocks[t].fundamentals.currency)}</span>
+        </div>`
+      ).join('');
+
+      renderMacro();
+      renderPortfolio();
+      renderRadar();
+      renderDeepDive();
+    }
+
+    init();
+  </script>
+</body>
+</html>
